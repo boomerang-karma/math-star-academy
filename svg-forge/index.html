@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SVG Forge — physics characters, zero tokens</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='18' r='12' fill='%23f4a261' stroke='%23683' stroke-width='2'/%3E%3Ccircle cx='13' cy='15' r='3' fill='%23fff'/%3E%3Ccircle cx='20' cy='15' r='3' fill='%23fff'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">◐</span> SVG Forge <small>physics characters · zero tokens</small></div>
+  <nav class="modes" role="tablist">
+    <button data-mode="create" class="active">① Create</button>
+    <button data-mode="scene">② Scene</button>
+    <button data-mode="story">③ Story</button>
+    <button data-mode="play">④ Play</button>
+  </nav>
+  <div class="top-actions">
+    <span id="storage-status" class="pill">…</span>
+    <label class="toggle" title="Show particles, constraints and velocity vectors"><input type="checkbox" id="debug-toggle"> Skeleton</label>
+    <button id="pause-btn" class="ghost" title="Pause / resume physics (P)">⏸ Pause</button>
+    <button id="step-btn" class="ghost" title="Advance one 1/60 s frame while paused (.)">⏭ Step</button>
+    <button id="reset-btn" class="ghost" title="Rebuild every actor at its spawn point (R)">↺ Reset</button>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- ======================= LEFT PANEL ======================= -->
+  <aside class="panel left">
+    <!-- CREATE -->
+    <section data-panel="create">
+      <h2>Describe a character</h2>
+      <p class="hint">Parsed locally by a word list and a small grammar: no AI and no tokens. The trace below shows how each word was read.</p>
+      <textarea id="prompt-input" rows="3" placeholder="e.g. small red rubber robot with antenna"></textarea>
+      <div class="row">
+        <button id="build-btn" class="primary">Build ▸</button>
+        <button id="reroll-btn" title="Same words, new seed (proportions & unspecified colours)">🎲 Reroll</button>
+      </div>
+      <div id="examples" class="chips"></div>
+      <div id="trace" class="trace"></div>
+
+      <h2>…or sketch one</h2>
+      <p class="hint">Draw on the stage. A <b>closed loop</b> becomes a pressurised soft body, an <b>open stroke</b> becomes a limb, and strokes that <b>touch</b> are welded into a joint. Tap to place a dot (an eye, say).</p>
+      <div class="row">
+        <button id="sketch-toggle" class="primary">✏️ Start sketching</button>
+        <button id="sketch-undo">↶ Undo</button>
+        <button id="sketch-clear">Clear</button>
+      </div>
+      <div class="row swatches" id="swatches"></div>
+      <div class="grid2">
+        <label>Line width <input type="range" id="sk-width" min="2" max="18" value="6"></label>
+        <label><input type="checkbox" id="sk-fill" checked> Fill closed shapes</label>
+        <label>Material <select id="sk-material"></select></label>
+        <label>Rigidity <input type="range" id="sk-rigid" min="0" max="100" value="35"></label>
+        <label><input type="checkbox" id="sk-upright" checked> Balance (stays upright, walks)</label>
+        <label><input type="checkbox" id="sk-face" checked> Auto face</label>
+      </div>
+      <input id="sk-name" placeholder="Name (optional)">
+      <button id="sketch-make" class="primary wide">✨ Bring sketch to life</button>
+
+      <h2>Library <small id="lib-count"></small></h2>
+      <div class="row">
+        <button id="import-btn">⇪ Import JSON</button>
+        <input type="file" id="import-file" accept=".json,application/json" hidden>
+      </div>
+      <div id="library" class="library"></div>
+    </section>
+
+    <!-- SCENE -->
+    <section data-panel="scene" hidden>
+      <h2>Level tools</h2>
+      <div class="tools" id="scene-tools">
+        <button data-tool="select" class="active" title="Click to select, drag to throw">🖐 Select / drag</button>
+        <button data-tool="platform" title="Drag to draw a platform">〰 Platform</button>
+        <button data-tool="star" title="Click to place a collectible">⭐ Star</button>
+        <button data-tool="goal" title="Click to place the finish flag">🏁 Goal</button>
+        <button data-tool="hazard" title="Click to place spikes">▲ Spikes</button>
+        <button data-tool="erase" title="Click an item, platform or actor">⌫ Erase</button>
+      </div>
+      <label>Platform surface <select id="surface"></select></label>
+      <p class="hint">Surfaces differ only in friction (μ) and restitution (e). On ice, walkers really slip, because traction is capped at μ·g.</p>
+
+      <h2>World physics</h2>
+      <label>Gravity <b id="g-val">9.81</b> m/s² <input type="range" id="gravity" min="0" max="25" step="0.01" value="9.81"></label>
+      <div class="chips">
+        <button class="chip" data-g="9.81">Earth 9.81</button><button class="chip" data-g="1.62">Moon 1.62</button>
+        <button class="chip" data-g="3.71">Mars 3.71</button><button class="chip" data-g="24.79">Jupiter 24.8</button><button class="chip" data-g="0">Zero-g</button>
+      </div>
+      <label>Time scale <b id="ts-val">1.00</b>× <input type="range" id="timescale" min="0.1" max="2" step="0.05" value="1"></label>
+      <label><input type="checkbox" id="strict"> Strict physics (no air control, no mid-air balancing)</label>
+
+      <h2>Scene file</h2>
+      <input id="scene-name" placeholder="Scene name">
+      <div class="row">
+        <button id="scene-save" class="primary">💾 Save</button>
+        <button id="scene-new">New</button>
+        <button id="scene-demo">Demo level</button>
+      </div>
+      <div id="scene-list" class="list"></div>
+      <h2>Ship it</h2>
+      <p class="hint">Exports a single, self-contained HTML file with the engine, your characters, your level and its story. It runs anywhere, offline.</p>
+      <div class="row">
+        <button id="export-game" class="primary">⬇ Export game (.html)</button>
+        <button id="export-scene">⬇ Scene JSON</button>
+      </div>
+    </section>
+
+    <!-- STORY -->
+    <section data-panel="story" hidden>
+      <h2>Story script</h2>
+      <p class="hint">One command per line. Commands set the characters' <i>intent</i>, and physics decides what actually happens. End a line with <code>&amp;</code> to run it in parallel.</p>
+      <textarea id="story-input" rows="16" spellcheck="false" class="code"></textarea>
+      <div class="row">
+        <button id="story-run" class="primary">▶ Run story</button>
+        <button id="story-stop">■ Stop</button>
+        <button id="story-example">Example</button>
+      </div>
+      <div id="story-log" class="log"></div>
+      <details class="cheats" open>
+        <summary>Command reference</summary>
+        <pre>actor NAME = description   | = @LibraryName
+actor NAME                 (direct a scene character)
+place NAME at 4m [Y]
+say NAME "text" [for 2]     shout / think
+narrate "text" [for 3]
+wait 1.5
+wait until A near B [dist] | A lands | A past 9m
+walk NAME left|right SECS   run NAME to 12m
+jump NAME        flap NAME [n]
+face NAME left|right
+push NAME VX VY  (m/s, up = negative)
+mood NAME happy|sad|angry|sleepy|surprised|cool|shy
+stun NAME [secs]
+follow A B [dist]  flee A B  wander A  patrol A x0 x1  stop A
+camera NAME | 10m | free
+gravity 1.62     remove NAME
+repeat 3 … end   end</pre>
+      </details>
+    </section>
+
+    <!-- PLAY -->
+    <section data-panel="play" hidden>
+      <h2>Play</h2>
+      <p class="hint">Pick a character, open the <b>Inspector</b> and set its role to <b>Player</b> (the demo level already has one).</p>
+      <div class="keys">
+        <div><kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> walk</div>
+        <div><kbd>Shift</kbd> run (Froude number 1.6)</div>
+        <div><kbd>↑</kbd> / <kbd>Space</kbd> jump · flap if winged</div>
+        <div><kbd>R</kbd> reset · <kbd>P</kbd> pause</div>
+      </div>
+      <p class="hint">Mouse: grab any body part and throw it. Land hard enough and the character is stunned into a ragdoll.</p>
+      <div id="play-status" class="stat-card"></div>
+    </section>
+  </aside>
+
+  <!-- ======================= STAGE ======================= -->
+  <section class="stage-wrap">
+    <svg id="stage" xmlns="http://www.w3.org/2000/svg" tabindex="0"></svg>
+    <div class="stage-bar">
+      <button id="pan-left" class="ghost" title="Pan left">◀</button>
+      <input type="range" id="pan" min="-200" max="1800" value="0">
+      <button id="pan-right" class="ghost" title="Pan right">▶</button>
+      <span id="tool-hint" class="tool-hint"></span>
+      <span id="fps" class="mono"></span>
+    </div>
+    <div id="toast" class="toast" hidden></div>
+  </section>
+
+  <!-- ======================= INSPECTOR ======================= -->
+  <aside class="panel right">
+    <h2>Inspector</h2>
+    <div id="inspector-empty" class="hint">Click a character on the stage to inspect it.</div>
+    <div id="inspector" hidden>
+      <div class="insp-head">
+        <div id="insp-thumb" class="thumb"></div>
+        <div>
+          <input id="insp-name">
+          <div id="insp-plan" class="muted"></div>
+        </div>
+      </div>
+      <div class="grid2">
+        <label>Role <select id="insp-role"><option value="npc">NPC</option><option value="player">Player</option><option value="prop">Prop</option></select></label>
+        <label>Behaviour <select id="insp-ai"><option value="">— none —</option><option value="wander">Wander</option><option value="follow">Follow player</option><option value="flee">Flee player</option><option value="patrol">Patrol ±3 m</option></select></label>
+        <label>Material <select id="insp-material"></select></label>
+        <label>Mood <select id="insp-mood"></select></label>
+        <label>Body <input type="color" id="insp-color"></label>
+        <label>Accent <input type="color" id="insp-accent"></label>
+      </div>
+      <h3>Tune <small class="muted">(rebuilds the body)</small></h3>
+      <div class="sliders">
+        <label>Scale <output id="o-scale"></output><input type="range" id="t-scale" min="0.3" max="3" step="0.05"></label>
+        <label>Speed × <output id="o-speed"></output><input type="range" id="t-speed" min="0.3" max="2.5" step="0.05"></label>
+        <label>Jump × <output id="o-jump"></output><input type="range" id="t-jump" min="0.3" max="2.5" step="0.05"></label>
+        <label>Balance × <output id="o-balance"></output><input type="range" id="t-balance" min="0" max="2" step="0.05"></label>
+        <label>Bounce e <output id="o-bounce"></output><input type="range" id="t-bounce" min="0" max="1" step="0.01"></label>
+        <label>Friction μ <output id="o-friction"></output><input type="range" id="t-friction" min="0" max="1.2" step="0.01"></label>
+        <label>Density × <output id="o-density"></output><input type="range" id="t-density" min="0.1" max="5" step="0.05"></label>
+      </div>
+      <h3>Live physics</h3>
+      <table id="insp-stats" class="stats"></table>
+      <div class="row wrap">
+        <button id="insp-save" class="primary">💾 Save to library</button>
+        <button id="insp-spawn" title="Reset will return it here">📍 Set spawn</button>
+        <button id="insp-dup">⧉ Duplicate</button>
+        <button id="insp-svg">⬇ SVG</button>
+        <button id="insp-json">⬇ JSON</button>
+        <button id="insp-del" class="danger">🗑 Delete</button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<script type="module" src="src/app/app.js"></script>
+</body>
+</html>
